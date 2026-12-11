@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KM-PRONA | Prototyp odbavení zákazníků (TO-BE)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-badge">KM-PRONA</div>
+      <div>
+        <h1>Prodej pohonných hmot a zboží – TO-BE Prototyp</h1>
+        <p class="subtitle">Seminární projekt OMO1 (Ú6) | Autoři: Lukáš Smolík, Jiří Beneš</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-reset-demo" class="btn btn-outline-light" title="Obnoví výchozí stav stojanů a vymaže testovací záznamy">
+        Resetovat demo data
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="tab-opt" role="tab">
+      1. Venkovní terminál u stojanu (OPT)
+    </button>
+    <button class="tab-btn" data-tab="tab-pos" role="tab">
+      2. Pokladna obsluhy (POS)
+    </button>
+    <button class="tab-btn" data-tab="tab-customer-display" role="tab">
+      3. Zákaznický displej (Live Sync)
+    </button>
+    <button class="tab-btn" data-tab="tab-db" role="tab">
+      4. Databáze &amp; Auditní log
+    </button>
+  </nav>
+
+  <main class="container">
+    <!-- ==================== 1. OPT (VENKOVNÍ TERMINÁL) ==================== -->
+    <section id="tab-opt" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card opt-screen">
+          <div class="card-header">
+            <h2>Samoobslužný terminál u stojanu (OPT)</h2>
+            <span class="badge badge-info">UC-01 | FR-01 až FR-03</span>
+          </div>
+
+          <div class="opt-kiosk">
+            <div class="opt-status-bar">
+              <span>Režim: <strong>Venkovní samoobsluha</strong></span>
+              <span>Limit pre-autorizace: <strong>3 000 Kč</strong></span>
+            </div>
+
+            <!-- Krok 1: Výběr stojanu a karty -->
+            <div id="opt-step-1" class="opt-step">
+              <h3>Krok 1: Zvolte stojan a přiložte platební kartu</h3>
+              <div class="form-group">
+                <label for="opt-pump-select">Výdejní stojan s OPT (stojany 1 a 2):</label>
+                <select id="opt-pump-select" class="input-lg">
+                  <option value="1">Stojan č. 1 (OPT online)</option>
+                  <option value="2">Stojan č. 2 (OPT online)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="opt-fuel-select">Typ paliva:</label>
+                <select id="opt-fuel-select" class="input-lg">
+                  <option value="Natural 95|36.90">Natural 95 (36,90 Kč/l)</option>
+                  <option value="Diesel|35.50">Diesel (35,50 Kč/l)</option>
+                  <option value="AdBlue|19.90">AdBlue (19,90 Kč/l)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="opt-card-sim">Simulace platební karty a PINu (ST-01):</label>
+                <select id="opt-card-sim" class="input-lg">
+                  <option value="APPROVED">Platná karta + správný PIN (schválit blokaci 3 000 Kč)</option>
+                  <option value="DECLINED">Karta s nedostatečným zůstatkem (DECLINED)</option>
+                  <option value="TIMEOUT">Timeout platební brány (&gt; 5 s)</option>
+                </select>
+              </div>
+
+              <button id="btn-opt-auth" class="btn btn-primary btn-xl">
+                Autorizovat kartu a odemknout stojan
+              </button>
+            </div>
+
+            <!-- Krok 2: Tankování a zavěšení pistole -->
+            <div id="opt-step-2" class="opt-step hidden">
+              <div class="alert alert-success">
+                <strong>Stojan č. <span id="opt-active-pump">1</span> ODEMČEN!</strong><br />
+                Pre-autorizace schválena (blokace 3 000 Kč, kód: <span id="opt-auth-code"></span>). Zvedněte pistoli a tankujte.
+              </div>
+
+              <div class="fuel-meter">
+                <div class="meter-box">
+                  <span class="meter-label">Natankováno (litry)</span>
+                  <span id="opt-liters-display" class="meter-value">34.15 l</span>
+                </div>
+                <div class="meter-box">
+                  <span class="meter-label">Částka k zaúčtování</span>
+                  <span id="opt-amount-display" class="meter-value">1 260,14 Kč</span>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="opt-liters-slider">Simulace odběru paliva (posuvník litrů):</label>
+                <input type="range" id="opt-liters-slider" min="2" max="80" step="0.05" value="34.15" />
+                <div class="quick-presets">
+                  <button type="button" class="btn btn-sm preset-liters" data-amount="1260">Preset: 1 260 Kč (AC-02)</button>
+                  <button type="button" class="btn btn-sm preset-liters" data-liters="20">20 litrů</button>
+                  <button type="button" class="btn btn-sm preset-liters" data-liters="50">50 litrů</button>
+                </div>
+              </div>
+
+              <button id="btn-opt-hangup" class="btn btn-success btn-xl">
+                Zavěsit pistoli a dokončit (ST-02)
+              </button>
+            </div>
+
+            <!-- Krok 3: Účtenka (Tisk / QR) -->
+            <div id="opt-step-3" class="opt-step hidden">
+              <div class="alert alert-success">
+                <strong>Platba automaticky zaúčtována!</strong><br />
+                Strženo: <strong id="opt-final-charged"></strong> | Uvolněno z blokace: <strong id="opt-final-released"></strong>
+              </div>
+              <p class="opt-prompt">Zvolte způsob vystavení daňového dokladu:</p>
+              <div class="btn-row">
+                <button id="btn-opt-receipt-print" class="btn btn-primary btn-lg">Tisk účtenky</button>
+                <button id="btn-opt-receipt-qr" class="btn btn-secondary btn-lg">Zobrazit QR kód</button>
+              </div>
+              <div id="opt-receipt-output" class="receipt-preview hidden"></div>
+              <button id="btn-opt-new" class="btn btn-outline btn-lg mt-1">Nový zákazník na OPT</button>
+            </div>
+
+            <div id="opt-feedback" class="mt-1"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Přehled stavu všech stojanů</h2>
+            <span class="badge">Live stav stanice</span>
+          </div>
+          <div id="pumps-overview" class="pumps-grid"></div>
+          <div class="info-box mt-1">
+            <strong>Poznámka k procesu TO-BE:</strong>
+            <ul>
+              <li>Stojany <strong>1 a 2</strong> jsou vybaveny venkovním platebním terminálem (OPT) pro rychlé samoobslužné odbavení do 1 minuty.</li>
+              <li>Stojany <strong>3 a 4</strong> obsluhují zákazníky kombinující tankování s nákupem v shopu nebo platbou v hotovosti na pokladně (POS).</li>
+              <li>Pro otestování akceptačního kritéria <strong>AC-02</strong> použijte tlačítko <em>Preset: 1 260 Kč</em>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. POS (POKLADNA OBSLUHY) ==================== -->
+    <section id="tab-pos" class="tab-panel">
+      <div class="grid-2-pos">
+        <!-- Levý sloupec: Výběr stojanu + Zboží ze shopu -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Pokladní systém (POS) – Obsluha</h2>
+            <span class="badge badge-info">UC-02 &amp; UC-03</span>
+          </div>
+
+          <div class="sim-toolbar">
+            <span><strong>Simulátor příjezdu k stojanům 3/4 (ST-03):</strong></span>
+            <button id="btn-sim-pump3" class="btn btn-sm btn-secondary">+ Tankování Stojan 3 (ANPR OK)</button>
+            <button id="btn-sim-pump4" class="btn btn-sm btn-secondary">+ Tankování Stojan 4 (AC-03: 1 000 Kč)</button>
+            <button id="btn-sim-nocam" class="btn btn-sm btn-outline">+ Stojan 3 (Výpadek kamery)</button>
+          </div>
+
+          <h3>1. Výběr stojanu (automatické párování kamera / POS)</h3>
+          <div id="pos-pumps-list" class="pos-pumps"></div>
+
+          <h3 class="mt-1">2. Doplňkové zboží ze shopu (FR-05)</h3>
+          <div class="shop-grid">
+            <button class="btn btn-shop add-shop-item" data-ean="8594001001" data-name="Káva Espresso / Lungo" data-price="65" data-dph="12">
+              Káva (65 Kč)
+            </button>
+            <button class="btn btn-shop add-shop-item" data-ean="8594001002" data-name="Bageta Šunková" data-price="89" data-dph="12">
+              Bageta (89 Kč)
+            </button>
+            <button class="btn btn-shop add-shop-item" data-ean="8594001003" data-name="Kapalina do ostřikovačů 3l" data-price="149" data-dph="21">
+              Ostřikovače 3l (149 Kč)
+            </button>
+            <button class="btn btn-shop add-shop-item" data-ean="8594001004" data-name="Energetický nápoj 0,5l" data-price="45" data-dph="21">
+              Energy drink (45 Kč)
+            </button>
+          </div>
+        </div>
+
+        <!-- Pravý sloupec: Účtenka / Košík + Platba + Zápis o nezaplacení -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Aktuální účet &amp; Vizuální kontrola</h2>
+            <button id="btn-pos-clear-cart" class="btn btn-sm btn-outline">Odebrat položky (1 klik)</button>
+          </div>
+
+          <div id="pos-anpr-preview" class="anpr-box">
+            <p class="muted">Vyberte stojan čekající na platbu nebo přidejte zboží ze shopu.</p>
+          </div>
+
+          <table class="cart-table">
+            <thead>
+              <tr>
+                <th>Položka</th>
+                <th>Množství</th>
+                <th>Cena</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="pos-cart-body">
+              <tr><td colspan="4" class="muted">Košík je prázdný</td></tr>
+            </tbody>
+          </table>
+
+          <div class="cart-total">
+            <span>Celkem k úhradě:</span>
+            <strong id="pos-total-amount">0,00 Kč</strong>
+          </div>
+
+          <div class="payment-controls">
+            <div class="form-group">
+              <label for="pos-card-sim">Simulace pokladního terminálu (ST-04):</label>
+              <select id="pos-card-sim">
+                <option value="APPROVED">Karta – Schváleno (APPROVED)</option>
+                <option value="DECLINED">Karta – Zamítnuto (DECLINED – spustí výjimku)</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button id="btn-pos-pay-card" class="btn btn-primary btn-lg">Zaplatit kartou (POS)</button>
+              <button id="btn-pos-pay-cash" class="btn btn-success btn-lg">Zaplatit hotově</button>
+            </div>
+          </div>
+
+          <!-- Dialog zamítnuté platby -->
+          <div id="pos-declined-box" class="alert alert-danger mt-1 hidden">
+            <strong>Platba kartou zamítnuta (DECLINED)!</strong><br />
+            Palivo již bylo načerpáno. Zvolte další postup:
+            <div class="btn-row mt-05">
+              <button id="btn-retry-card" class="btn btn-sm btn-outline">Zkusit kartu znovu</button>
+              <button id="btn-switch-cash" class="btn btn-sm btn-success">Uhradit hotově</button>
+              <button id="btn-open-debt-form" class="btn btn-sm btn-danger">Zápis o nezaplacení (UC-03)</button>
+            </div>
+          </div>
+
+          <!-- Formulář UC-03: Standardizovaný zápis o nezaplacení -->
+          <form id="debt-form" class="debt-form mt-1 hidden" novalidate>
+            <h3>Standardizovaný zápis o nezaplacení (UC-03 / FR-07)</h3>
+            <p class="small">Systém předvyplnil údaje o stojanu, částce a SPZ z kamery.</p>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Stojan &amp; Palivo:</label>
+                <input type="text" id="debt-pump-info" readonly />
+              </div>
+              <div class="form-group">
+                <label>Dlužná částka (Kč):</label>
+                <input type="text" id="debt-amount" readonly />
+              </div>
+              <div class="form-group">
+                <label>SPZ vozidla (z kamery / ručně) *:</label>
+                <input type="text" id="debt-spz" required placeholder="např. 4H2 8819" />
+              </div>
+              <div class="form-group">
+                <label>Telefon zákazníka:</label>
+                <input type="text" id="debt-phone" placeholder="+420 ..." />
+              </div>
+              <div class="form-group">
+                <label>Jméno a příjmení zákazníka *:</label>
+                <input type="text" id="debt-name" required placeholder="Jan Novák" />
+              </div>
+              <div class="form-group">
+                <label>Číslo OP / ŘP (bude zašifrováno dle GDPR) *:</label>
+                <input type="text" id="debt-id-card" required placeholder="např. 209481726" />
+              </div>
+            </div>
+
+            <div class="form-group checkbox-row">
+              <input type="checkbox" id="debt-pcr" />
+              <label for="debt-pcr">Zákazník odmítl předložit doklad / ujel – <strong>Předáno PČR</strong></label>
+            </div>
+
+            <div id="debt-form-error" class="error-text hidden"></div>
+
+            <button type="submit" class="btn btn-danger btn-lg">
+              Uložit zápis a vytisknout 2 kopie (uzavřít incident)
+            </button>
+          </form>
+
+          <div id="pos-feedback" class="mt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. ZÁKAZNICKÝ DISPLEJ ==================== -->
+    <section id="tab-customer-display" class="tab-panel">
+      <div class="card customer-display-card">
+        <div class="card-header">
+          <h2>Zákaznický displej u pokladny (Live Sync – FR-04 / FR-05)</h2>
+          <span class="badge badge-success">Synchronizováno s POS</span>
+        </div>
+        <p class="muted">
+          Zákazník pohledem ověří své vozidlo, číslo stojanu a částku bez nutnosti ústního hlášení (eliminace záměny stojanů).
+        </p>
+
+        <div id="customer-display-content" class="cd-grid">
+          <div class="cd-photo-panel">
+            <div id="cd-camera-feed" class="camera-placeholder">
+              Čekání na výběr stojanu na pokladně...
+            </div>
+          </div>
+          <div class="cd-summary-panel">
+            <h3>Rekapitulace vašeho nákupu</h3>
+            <ul id="cd-items-list" class="cd-list">
+              <li>Žádné aktivní položky</li>
+            </ul>
+            <div class="cd-total">
+              <span>K úhradě celkem:</span>
+              <strong id="cd-total-value">0,00 Kč</strong>
+            </div>
+            <div id="cd-status-banner" class="cd-banner">
+              Vítejte u čerpací stanice KM-PRONA
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. DATABÁZE & AUDITNÍ LOG ==================== -->
+    <section id="tab-db" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Datové entity (Ú5) &amp; Auditní log systému</h2>
+          <span class="badge">Ověření NFR-02, NFR-04 a AC-01 až AC-06</span>
+        </div>
+
+        <div class="db-grid">
+          <div>
+            <h3>Transakce (<code>Transakce</code>)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Metoda</th>
+                    <th>Částka</th>
+                    <th>Stav</th>
+                    <th>Auth kód</th>
+                    <th>Čas</th>
+                  </tr>
+                </thead>
+                <tbody id="db-transactions"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3>Vydané účtenky (<code>Uctenka</code>)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Číslo dokladu</th>
+                    <th>Formát</th>
+                    <th>QR / Odkaz</th>
+                    <th>Čas</th>
+                  </tr>
+                </thead>
+                <tbody id="db-receipts"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-1">
+          <h3>Zápisy o nezaplacení (<code>Zapis_Nezaplaceni</code> – GDPR šifrování OP)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID zápisu</th>
+                  <th>SPZ</th>
+                  <th>Dlužná částka</th>
+                  <th>Jméno</th>
+                  <th>Číslo OP (hash/maska)</th>
+                  <th>Stav</th>
+                  <th>Čas</th>
+                </tr>
+              </thead>
+              <tbody id="db-debts"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="mt-1">
+          <h3>Auditní log událostí (<code>NFR-04</code>)</h3>
+          <ul id="audit-log-list" class="audit-log"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
